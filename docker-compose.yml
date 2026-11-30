@@ -1,0 +1,45 @@
+services:
+  legacy-db:
+    image: mysql:5.7
+    platform: linux/amd64
+    environment:
+      MYSQL_ROOT_PASSWORD: "Cl13nt3_2019!"
+      MYSQL_DATABASE: ventas
+    volumes:
+      - ./legacy-db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  zent-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: zent
+      POSTGRES_PASSWORD: zent
+      POSTGRES_DB: zent
+    volumes:
+      - ./zent-db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U zent -d zent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build: ./api
+    environment:
+      LEGACY_DB_URL: mysql+pymysql://zent_ro:zent_ro_2024@legacy-db:3306/ventas
+      ZENT_DB_URL: postgresql+psycopg://zent:zent@zent-db:5432/zent
+    depends_on:
+      legacy-db:
+        condition: service_healthy
+      zent-db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
